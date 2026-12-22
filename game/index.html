@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BotArena — replayable duel arena for autonomous bots</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffb020'/%3E%3Ctext x='16' y='23' font-size='18' font-family='monospace' font-weight='bold' text-anchor='middle' fill='%23171512'%3EB%3C/text%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #171512; color: #f5efe4;
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  }
+  .wrap { max-width: 1248px; margin: 0 auto; padding: 12px 16px 20px; }
+  header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+  h1 { font-size: 30px; margin: 2px 0; letter-spacing: 1px; }
+  h1 .amber { color: #ffb020; }
+  .tagline { color: #cfc4ae; font-size: 15px; }
+  .tie-badge {
+    margin-left: auto; background: #ffb020; color: #171512; font-weight: 700;
+    padding: 6px 12px; border-radius: 6px; font-size: 15px;
+  }
+  nav.tabs { display: flex; gap: 8px; margin: 10px 0 12px; }
+  nav.tabs button {
+    background: #2a251d; color: #f5efe4; border: 2px solid #4a4234;
+    padding: 7px 18px; font-size: 16px; font-weight: 700; border-radius: 8px; cursor: pointer;
+  }
+  nav.tabs button.active { background: #ffb020; color: #171512; border-color: #ffb020; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .controls {
+    display: flex; gap: 10px; align-items: end; flex-wrap: wrap;
+    background: #221e18; border: 1px solid #4a4234; border-radius: 10px; padding: 10px 12px;
+  }
+  .controls label { display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #cfc4ae; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+  select, input[type="text"], textarea {
+    background: #171512; color: #f5efe4; border: 2px solid #4a4234; border-radius: 6px;
+    padding: 7px 9px; font-size: 16px; font-family: inherit;
+  }
+  button.action {
+    background: #ffb020; color: #171512; border: none; border-radius: 6px;
+    padding: 9px 16px; font-size: 16px; font-weight: 800; cursor: pointer;
+  }
+  button.ghost {
+    background: #2a251d; color: #f5efe4; border: 2px solid #4a4234; border-radius: 6px;
+    padding: 8px 13px; font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  button:disabled { opacity: .45; cursor: default; }
+  .progress { font-size: 20px; font-weight: 800; margin-left: auto; }
+  .banner {
+    display: flex; gap: 28px; align-items: baseline; flex-wrap: wrap;
+    background: #0f0d0a; border: 2px dashed #ffb020; border-radius: 10px;
+    padding: 8px 16px; margin: 10px 0;
+  }
+  .banner .lbl { color: #ffb020; font-size: 13px; font-weight: 800; letter-spacing: 2px; }
+  .banner .val { font-family: Consolas, "Courier New", monospace; font-size: 26px; font-weight: 800; }
+  .banner .verdict { font-size: 18px; font-weight: 700; color: #ffd97a; margin-left: auto; }
+  .duel-grid { display: grid; grid-template-columns: 1fr 360px 1fr; gap: 12px; }
+  .bot-card, .order-card {
+    background: #221e18; border: 1px solid #4a4234; border-radius: 12px; padding: 12px 16px;
+  }
+  .bot-card.winner { border: 3px solid #51cf66; }
+  .bot-name { font-size: 27px; font-weight: 900; }
+  .bot-seat { color: #cfc4ae; font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; }
+  .bot-strategy { color: #cfc4ae; font-size: 13.5px; min-height: 30px; margin-top: 2px; }
+  .big-score { font-size: 46px; font-weight: 900; line-height: 1; }
+  .score-lbl { color: #cfc4ae; font-size: 13px; font-weight: 700; text-transform: uppercase; }
+  .cap-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .cap-bar { flex: 1; height: 22px; background: #171512; border: 2px solid #4a4234; border-radius: 5px; overflow: hidden; }
+  .cap-fill { height: 100%; background: repeating-linear-gradient(45deg, #ffb020 0 12px, #e89b0c 12px 24px); }
+  .cap-num { font-size: 24px; font-weight: 900; min-width: 92px; }
+  .paddle {
+    margin-top: 10px; text-align: center; border-radius: 10px; padding: 8px;
+    background: #171512; border: 2px solid #4a4234;
+  }
+  .paddle .bid { font-size: 40px; font-weight: 900; line-height: 1.05; }
+  .paddle .bid-lbl { color: #cfc4ae; font-size: 13px; font-weight: 700; text-transform: uppercase; }
+  .paddle.invalid .bid { color: #ff8787; }
+  .paddle .reason { font-size: 14px; color: #ffd97a; min-height: 18px; }
+  .order-card { text-align: center; }
+  .order-title { font-size: 15px; font-weight: 800; letter-spacing: 2px; color: #ffb020; text-transform: uppercase; }
+  .parcels { font-size: 38px; letter-spacing: 4px; line-height: 1.15; color: #ffb020; }
+  .order-nums { display: flex; justify-content: space-around; margin-top: 6px; }
+  .order-nums .num { font-size: 36px; font-weight: 900; line-height: 1; }
+  .order-nums .lbl { color: #cfc4ae; font-size: 12.5px; font-weight: 700; text-transform: uppercase; }
+  .order-result { margin-top: 10px; font-size: 21px; font-weight: 800; min-height: 52px; }
+  .order-result .profit { color: #51cf66; }
+  .queue { margin-top: 12px; background: #221e18; border: 1px solid #4a4234; border-radius: 10px; padding: 9px 12px; }
+  .queue .q-lbl { font-size: 13px; font-weight: 800; letter-spacing: 1px; color: #cfc4ae; text-transform: uppercase; margin-bottom: 6px; }
+  .chips { display: grid; grid-template-columns: repeat(15, 1fr); gap: 5px; }
+  .chip {
+    background: #171512; border: 2px solid #4a4234; border-radius: 6px; text-align: center;
+    padding: 3px 0 2px; font-family: Consolas, monospace; font-size: 14.5px; font-weight: 700; line-height: 1.25;
+  }
+  .chip small { display: block; font-size: 11px; color: #cfc4ae; font-weight: 400; }
+  .chip.won-a { border-color: #51cf66; background: #17301d; }
+  .chip.won-b { border-color: #4dabf7; background: #152a3d; }
+  .chip.skipped { opacity: .45; }
+  .chip.current { outline: 3px solid #ffb020; outline-offset: 0; }
+  .legend { font-size: 13.5px; color: #cfc4ae; margin-top: 6px; }
+  table { width: 100%; border-collapse: collapse; background: #221e18; border-radius: 10px; overflow: hidden; }
+  th, td { padding: 5px 10px; text-align: right; font-size: 16px; border-bottom: 1px solid #3a3428; }
+  th { background: #0f0d0a; color: #ffb020; font-size: 13.5px; text-transform: uppercase; letter-spacing: .6px; }
+  td:first-child, th:first-child { text-align: left; }
+  td.name { font-weight: 900; font-size: 19px; }
+  .note { color: #cfc4ae; font-size: 15px; margin: 6px 2px; }
+  .note b { color: #f5efe4; }
+  .huge-banner {
+    background: #0f0d0a; border: 3px dashed #ffb020; border-radius: 12px;
+    padding: 10px 20px; margin: 10px 0; display: flex; gap: 40px; flex-wrap: wrap; align-items: baseline;
+  }
+  .huge-banner .lbl { color: #ffb020; font-size: 15px; font-weight: 800; letter-spacing: 3px; }
+  .huge-banner .val { font-family: Consolas, "Courier New", monospace; font-size: 48px; font-weight: 900; line-height: 1.1; }
+  .why {
+    background: #2b2110; border: 2px solid #ffb020; border-radius: 10px;
+    padding: 12px 16px; font-size: 19px; line-height: 1.45; margin-top: 12px;
+  }
+  .why .why-lbl { color: #ffb020; font-weight: 900; letter-spacing: 2px; font-size: 14px; text-transform: uppercase; }
+  .scroll-box { max-height: 196px; overflow-y: auto; border-radius: 10px; }
+  .dev-strip {
+    margin-top: 12px; background: #0f0d0a; border: 1px solid #4a4234; border-radius: 10px;
+    padding: 8px 14px; font-size: 14px; color: #cfc4ae; display: flex; gap: 22px; flex-wrap: wrap;
+  }
+  .dev-strip b { color: #ffb020; }
+  .dev-strip code { font-family: Consolas, monospace; color: #f5efe4; }
+  pre.code {
+    background: #0f0d0a; border: 1px solid #4a4234; border-radius: 10px; padding: 14px 16px;
+    font-family: Consolas, "Courier New", monospace; font-size: 14.5px; line-height: 1.5;
+    overflow-x: auto; white-space: pre-wrap;
+  }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .status { font-size: 16px; font-weight: 700; color: #51cf66; min-height: 22px; margin-top: 8px; }
+  .status.error { color: #ff8787; }
+  textarea { width: 100%; min-height: 110px; font-family: Consolas, monospace; font-size: 13.5px; }
+  h2 { font-size: 21px; margin: 10px 0 5px; }
+  .matrix td, .matrix th { text-align: center; font-size: 15px; padding: 4px 8px; }
+  .scroll-box td { white-space: nowrap; font-size: 15px; padding: 5px 8px; }
+  .delta-pos { color: #51cf66; font-weight: 900; }
+  .delta-neg { color: #ff8787; font-weight: 900; }
+  footer { color: #8d8271; font-size: 13.5px; margin-top: 16px; }
+  kbd { background: #2a251d; border: 1px solid #4a4234; border-bottom-width: 3px; border-radius: 4px; padding: 0 6px; font-family: Consolas, monospace; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span class="amber">▦</span> Bot<span class="amber">Arena</span></h1>
+    <div class="tagline">Replayable duel arena for autonomous bots — 30 delivery orders, sealed bids, seats swapped.</div>
+    <div class="tie-badge">TIE RULE: Seat A wins every tie</div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="arena" class="active">⚔ Arena</button>
+    <button data-tab="replay">⏪ Replay</button>
+    <button data-tab="leaderboard">🏆 Leaderboard</button>
+    <button data-tab="compare">⇄ Version compare</button>
+    <button data-tab="developer">&lt;/&gt; Developer</button>
+  </nav>
+
+  <section class="panel active" id="panel-arena"></section>
+  <section class="panel" id="panel-replay"></section>
+  <section class="panel" id="panel-leaderboard"></section>
+  <section class="panel" id="panel-compare"></section>
+  <section class="panel" id="panel-developer"></section>
+
+  <footer>
+    Deterministic engine: same seed + same bots = identical log and hash, every time.
+    Keys: <kbd>Space</kbd> play/pause, <kbd>←</kbd>/<kbd>→</kbd> step. No network requests; all bots run locally.
+  </footer>
+</div>
+<script type="module" src="src/arena-ui.js"></script>
+</body>
+</html>
